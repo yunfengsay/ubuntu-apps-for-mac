@@ -24,6 +24,14 @@ struct Workstation: Codable, Equatable {
     }
 
     var destination: String { user.isEmpty ? host : user + "@" + host }
+    var terminalURL: URL? {
+        var url = URLComponents()
+        url.scheme = "ssh"
+        url.host = host.contains(":") ? "[\(host)]" : host
+        if !user.isEmpty { url.user = user }
+        if let port { url.port = Int(port) }
+        return url.url
+    }
     var sshArguments: [String] {
         var args = ["-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ForwardAgent=no",
                     "-o", "ControlPath=none", "-o", "ConnectTimeout=7", "-o", "ServerAliveInterval=15",

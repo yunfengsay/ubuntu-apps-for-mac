@@ -136,11 +136,13 @@ final class Connection {
         if viewer?.isRunning == true, tunnel?.isRunning == true, viewerReady { return }
         dropViewer()
         let fm = FileManager.default
-        let pkg = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Ubuntu Apps/Xpra.app/Contents")
+        let runtime = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Ubuntu Apps")
+        let pkg = runtime.appendingPathComponent("Xpra.app/Contents")
         let resources = pkg.appendingPathComponent("Resources")
-        let python = pkg.appendingPathComponent("Frameworks/bin/Python")
-        guard fm.isExecutableFile(atPath: python.path), let script = Bundle.main.url(forResource: "viewer", withExtension: "py")
-        else { throw BridgeError("缺少 Xpra 客户端或 viewer.py。请运行安装脚本。") }
+        let host = runtime.appendingPathComponent("Ubuntu 窗口.app/Contents/MacOS/UbuntuWindows")
+        guard fm.isExecutableFile(atPath: host.path), fm.fileExists(atPath: pkg.path),
+              let script = Bundle.main.url(forResource: "viewer", withExtension: "py")
+        else { throw BridgeError("缺少 Ubuntu 窗口组件。请重新运行安装脚本。") }
         let dir = root.appendingPathComponent(UUID().uuidString.prefix(8).description, isDirectory: true)
         try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         activeDirectory = dir
@@ -149,7 +151,7 @@ final class Connection {
         let ready = dir.appendingPathComponent("ready")
         do {
             let client = Process()
-            client.executableURL = python
+            client.executableURL = host
             client.arguments = [script.path, "socket://" + socket.path, ready.path]
             var env = ProcessInfo.processInfo.environment
             let py = resources.appendingPathComponent("lib/python3.14").path

@@ -63,6 +63,7 @@ final class AppPicker: NSObject, NSApplicationDelegate, NSSearchFieldDelegate, N
         programs.addItem(menuItem("显示应用列表", #selector(showPicker), "l"))
         programs.addItem(menuItem("打开选中应用", #selector(openSelected), "\r"))
         programs.addItem(menuItem("打开终端", #selector(openTerminal), "t"))
+        programs.addItem(menuItem("用 Mac 终端连接", #selector(openMacTerminal), "t", shifts: true))
         programs.addItem(menuItem("用选中应用打开 Ubuntu 文件…", #selector(openFile), "o"))
         programs.addItem(menuItem("以 Wayland 打开选中应用", #selector(openWayland), "w", shifts: true))
         programs.addItem(menuItem("按可执行文件路径打开…", #selector(openPath), "o", shifts: true))
@@ -93,6 +94,7 @@ final class AppPicker: NSObject, NSApplicationDelegate, NSSearchFieldDelegate, N
         for (title, action, icon) in [
             ("显示应用列表", #selector(showPicker), "square.grid.2x2"),
             ("打开终端", #selector(openTerminal), "terminal"),
+            ("用 Mac 终端连接", #selector(openMacTerminal), "apple.terminal"),
             ("重新连接窗口", #selector(reconnect), "arrow.triangle.2.circlepath"),
             ("在 Finder 打开 Ubuntu 文件夹…", #selector(chooseFolder), "folder")] {
             let item = menuItem(title, action)
@@ -315,6 +317,16 @@ final class AppPicker: NSObject, NSApplicationDelegate, NSSearchFieldDelegate, N
         else if catalog.isEmpty { pendingTerminal = true; refresh() }
         else { showError(BridgeError("Ubuntu 应用目录中没有图形终端。")) }
     }
+    @objc private func openMacTerminal() {
+        guard let station = bridge?.workstation else { connectionSettings(); return }
+        guard let url = station.terminalURL,
+              let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal")
+        else { showError(BridgeError("无法为此工作站打开 Mac 终端。")); return }
+        NSWorkspace.shared.open([url], withApplicationAt: terminal, configuration: .init()) { [weak self] _, error in
+            if let error { DispatchQueue.main.async { self?.showError(error) } }
+        }
+    }
+
     @objc private func reconnect() { launch(nil, "已有窗口") }
 
     private func askForPath(title: String, button: String, chooseBackend: Bool = false, initial: String = "") -> (String, String)? {
@@ -402,10 +414,11 @@ final class AppPicker: NSObject, NSApplicationDelegate, NSSearchFieldDelegate, N
         let mode = args.first == "--wayland" ? "wayland" : "x11"
         if mode == "wayland" { args.removeFirst() }
         if args == ["--terminal"] { openTerminal(); return nil }
+        if args == ["--mac-terminal"] { openMacTerminal(); return nil }
         if args == ["--reconnect"] { reconnect(); return nil }
         if args.count == 2, args[0] == "--folder" { openFolder(args[1]); return nil }
         guard args.count >= 2, ["--launch", "--executable"].contains(args[0]) else {
-            showError(BridgeError("启动参数支持 --terminal、--reconnect、--launch 桌面 ID 和 --executable 绝对路径。")); return nil
+            showError(BridgeError("启动参数支持 --terminal、--mac-terminal、--reconnect、--launch 桌面 ID 和 --executable 绝对路径。")); return nil
         }
         let id = args[0] == "--launch" ? args[1] : nil, executable = args[0] == "--executable" ? args[1] : nil
         let paths = Array(args.dropFirst(2))

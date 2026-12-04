@@ -41,6 +41,7 @@ open "$HOME/Applications/Ubuntu 应用.app"
 | --- | --- |
 | 找应用 | 点击菜单栏的终端图标，选择「显示应用列表」，键入名称或关键词 |
 | 打开 Ubuntu 默认终端 | 在启动器按 **⌘T**，或点击菜单栏的「打开终端」 |
+| 在 Mac 终端里使用 Ubuntu shell | 按 **⇧⌘T**，或在菜单栏选择「用 Mac 终端连接」。使用系统「终端」的 SSH 连接，历史输出由 Mac 本地滚动 |
 | 打开选中的应用 | **回车**或双击对应行；同名安装项会显示来源或桌面 ID |
 | 用应用打开 Ubuntu 文件 | 选中应用，按 **⌘O**，输入 Ubuntu 文件的绝对路径 |
 | 打开原生 Wayland 应用 | 选中应用，按 **⇧⌘W**；也可用 **⇧⌘O** 输入可执行文件路径 |
@@ -53,7 +54,9 @@ open "$HOME/Applications/Ubuntu 应用.app"
 
 macOS 26 的导航区域使用 AppKit 的 Liquid Glass，旧系统和「减少透明度」设置使用系统材质。X11 应用通过 Xpra seamless 转发窗口，原生 Wayland 应用通过嵌套的 Cage 显示。需要物理显示器、特定 GPU 或桌面系统服务的应用取决于远端环境。Finder 共享使用 SFTP 与仅监听 Mac 回环接口的 WebDAV 挂载，macOS 可能另行请求网络宗卷权限。
 
-同机测量中，首次终端窗口的中位数从 3.83 秒降至 2.38 秒。[测量方法与逐轮读数](docs/performance.md)
+Dock 和 **⌘Tab** 中的「Ubuntu 窗口」代表当前连接的 Linux 图形窗口，「Ubuntu 应用」是菜单栏启动器。打字时，客户端会在短时间内通过已有 SSH 隧道发送 Xpra 探测包，减少无线连接在两次按键之间进入省电状态的机会。停止打字约一秒后，额外探测自动结束。
+
+同机测量中，2.1.0 首次打开终端窗口的中位数从 3.83 秒降至 2.38 秒。2.2.0 的远程终端按键更新中位数从 72 毫秒降至 46 毫秒，较慢的按键和滚动仍有明显等待。[测量方法、样本数与逐轮读数](docs/performance.md)
 
 ## 项目结构
 
@@ -61,11 +64,12 @@ macOS 26 的导航区域使用 AppKit 的 Liquid Glass，旧系统和「减少�
 | --- | --- |
 | `mac/main.swift`、`PickerView.swift` | AppKit 应用目录、菜单栏、搜索、连接设置 |
 | `mac/Workstation.swift`、`Connection.swift` | SSH 配置、按主机缓存目录、启动和恢复远程会话 |
-| `mac/viewer.py`、`FileShare.swift` | Xpra 窗口集成与 Finder 挂载 |
+| `mac/window-host.m`、`mac/viewer.py` | macOS 窗口应用身份、Xpra 客户端与输入处理 |
+| `mac/FileShare.swift` | Finder 挂载与推出 |
 | `linux/bridge.py`、`linux/xpra` | 发现已安装桌面应用，管理用户级显示和应用生命周期 |
 | `artwork/render-icon.swift` | 生成应用图标的可编辑源文件 |
 
-安装好依赖后，`bash build-mac.sh` 只重建 Mac 启动器。可通过 `UBUNTU_APP_OUTPUT` 指定输出包路径，通过 `UBUNTU_SIGN_IDENTITY` 选择自己的代码签名身份。Mac 端运行日志位于 `~/Library/Logs/Ubuntu Apps/viewer.log`。
+安装好依赖后，`bash build-mac.sh` 会重建 Mac 启动器和窗口组件。可通过 `UBUNTU_APP_OUTPUT` 指定启动器路径，通过 `UBUNTU_SIGN_IDENTITY` 选择自己的代码签名身份。窗口组件与 Xpra 一同安装在 `~/Library/Application Support/Ubuntu Apps/`。Mac 端运行日志位于 `~/Library/Logs/Ubuntu Apps/viewer.log`。
 
 ## 许可
 

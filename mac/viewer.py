@@ -3,9 +3,11 @@ import os
 from pathlib import Path
 import socket
 import sys
+from time import monotonic
 
 import gi
 gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 from xpra.scripts import main as entry
 
@@ -24,10 +26,60 @@ entry.connect_or_fail = connect_when_forwarded
 create = entry.make_client
 parent = os.getppid()
 
+def keep_interactive_link_awake(client):
+    """Wireless peers can sleep between keystrokes. Only send probes while typing."""
+    ping = client.get_subsystem("ping")
+    windows = client.get_subsystem("window")
+    if not ping or not windows:
+        return
+    until = 0.0
+    timer = 0
+    last_sent_ms = 0
+
+    def tick():
+        nonlocal timer, last_sent_ms
+        now = monotonic()
+        if now >= until or not ping.server_ok():
+            timer = 0
+            return False
+        # Leave at most one of our probes outstanding, even on a stalled connection.
+        if ping.last_echoed_time >= last_sent_ms:
+            last_sent_ms = int(now * 1000)
+            ping.send_ping()
+        return True
+
+    def on_input(_window, event):
+        nonlocal until, timer
+        if ping.pings and event.type == Gdk.EventType.KEY_PRESS:
+            until = monotonic() + 1.1
+            if not timer:
+                timer = GLib.timeout_add(75, tick)
+        return False
+
+    def suspend(*_args):
+        nonlocal timer, last_sent_ms
+        if timer:
+            GLib.source_remove(timer)
+        timer = last_sent_ms = 0
+
+    windows.connect("new-window", lambda _manager, window: window.connect("event", on_input))
+    if power := client.get_subsystem("power"):
+        power.connect("suspend", suspend)
+
 def make_client(opts):
     client = create(opts)
-    if len(sys.argv) > 2:
-        client.after_handshake(lambda: Path(sys.argv[2]).touch())
+    keep_interactive_link_awake(client)
+
+    def connected():
+        # GTK sets an Xpra icon during startup. Use the signed window host's icon
+        # once the Cocoa application is ready and before announcing the connection.
+        from AppKit import NSApplication, NSBundle, NSImage
+        icon = NSBundle.mainBundle().pathForResource_ofType_("AppIcon", "icns")
+        if icon:
+            NSApplication.sharedApplication().setApplicationIconImage_(NSImage.alloc().initWithContentsOfFile_(icon))
+        if len(sys.argv) > 2:
+            Path(sys.argv[2]).touch()
+    client.after_handshake(connected)
 
     def check_parent():
         if os.getppid() != parent:
