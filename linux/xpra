@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+prefix="$HOME/.local/share/ubuntu-apps/runtime-7/usr"
+export PATH="$prefix/bin:/usr/bin:/bin:$PATH"
+export PYTHONPATH="$prefix/lib/python3/dist-packages"
+export LD_LIBRARY_PATH="$prefix/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export GI_TYPELIB_PATH="$prefix/lib/x86_64-linux-gnu/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+export XDG_DATA_DIRS="$prefix/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export XPRA_INSTALL_PREFIX="$prefix"
+export XPRA_NODOCK=1
+export XPRA_SOCKET_TIMEOUT=90
+# GTK can report a transient 1x1 client surface. Let the client scale its own
+# window rather than feeding that provisional size to the server's video encoder.
+export XPRA_DOWNSCALE=0
+exec /usr/bin/python3 "$prefix/bin/xpra" "$@"
