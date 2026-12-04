@@ -26,12 +26,17 @@ entry.connect_or_fail = connect_when_forwarded
 create = entry.make_client
 parent = os.getppid()
 
-def keep_interactive_link_awake(client):
-    """Wireless peers can sleep between keystrokes. Only send probes while typing."""
+def configure_window_input(client):
     ping = client.get_subsystem("ping")
     windows = client.get_subsystem("window")
-    if not ping or not windows:
+    if not windows:
         return
+    # Quartz represents Command with both a virtual and a physical modifier bit.
+    keymap = Gdk.Keymap.get_for_display(Gdk.Display.get_default())
+    close_key, primary = Gtk.accelerator_parse("<Primary>w")
+    _, close_modifiers = keymap.map_virtual_modifiers(primary)
+    accelerator_mask = Gtk.accelerator_get_default_mod_mask()
+    held_close_key = None
     until = 0.0
     timer = 0
     last_sent_ms = 0
@@ -48,9 +53,24 @@ def keep_interactive_link_awake(client):
             ping.send_ping()
         return True
 
-    def on_input(_window, event):
-        nonlocal until, timer
-        if ping.pings and event.type == Gdk.EventType.KEY_PRESS:
+    def on_input(window, event):
+        nonlocal held_close_key, until, timer
+        if event.type == Gdk.EventType.KEY_RELEASE and event.hardware_keycode == held_close_key:
+            held_close_key = None
+            return True
+        if event.type != Gdk.EventType.KEY_PRESS:
+            return False
+        if not event.state & primary:
+            held_close_key = None
+        elif (Gdk.keyval_to_lower(event.keyval) == close_key
+              and (event.state & accelerator_mask) == close_modifiers
+              and not window.is_OR()):
+            if held_close_key != event.hardware_keycode:
+                held_close_key = event.hardware_keycode
+                # GTK's normal delete event asks this Ubuntu window to close.
+                window.close()
+            return True
+        if ping and ping.pings:
             until = monotonic() + 1.1
             if not timer:
                 timer = GLib.timeout_add(75, tick)
@@ -68,7 +88,7 @@ def keep_interactive_link_awake(client):
 
 def make_client(opts):
     client = create(opts)
-    keep_interactive_link_awake(client)
+    configure_window_input(client)
 
     def connected():
         # GTK sets an Xpra icon during startup. Use the signed window host's icon
@@ -116,4 +136,4 @@ def make_client(opts):
 
 entry.make_client = make_client
 sys.exit(entry.main("xpra", ["xpra", "attach", sys.argv[1], "--splash=no", "--reconnect=no", "--opengl=auto",
-                             "--audio=no", "--webcam=no", "--notifications=no", "--printing=no"]))
+                             "--window-close=forward", "--audio=no", "--webcam=no", "--notifications=no", "--printing=no"]))

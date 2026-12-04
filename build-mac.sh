@@ -27,8 +27,8 @@ if old and old.get("CFBundleExecutable") != "UbuntuApps":
     raise SystemExit("The output directory already contains a different application.")
 keys = dict(CFBundleIdentifier=os.getenv("UBUNTU_BUNDLE_ID") or old.get("CFBundleIdentifier", "io.github.yunfengsay.UbuntuApps"),
             CFBundleDisplayName="Ubuntu 应用", CFBundleName="Ubuntu 应用", CFBundleExecutable="UbuntuApps",
-            CFBundlePackageType="APPL", CFBundleIconFile="AppIcon", CFBundleShortVersionString="2.2.0",
-            CFBundleVersion="4", LSMinimumSystemVersion="15.0", NSPrincipalClass="NSApplication",
+            CFBundlePackageType="APPL", CFBundleIconFile="AppIcon", CFBundleShortVersionString="2.2.1",
+            CFBundleVersion="5", LSMinimumSystemVersion="15.0", NSPrincipalClass="NSApplication",
             NSHighResolutionCapable=True, NSLocalNetworkUsageDescription="通过 SSH 连接你选择的 Ubuntu 工作站并显示其应用窗口。",
             NSNetworkVolumesUsageDescription="在 Finder 中打开、读取和写入你选择的 Ubuntu 文件夹。")
 for key, env in (("UbuntuHost", "UBUNTU_HOST"), ("UbuntuUser", "UBUNTU_USER")):
